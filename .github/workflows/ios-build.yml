@@ -14,7 +14,7 @@ permissions:
 jobs:
   build-ios:
     name: Build UTM-based iPadOS app
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 360
     steps:
       - name: Checkout Windows Studio
