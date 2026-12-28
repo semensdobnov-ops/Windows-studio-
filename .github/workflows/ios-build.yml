@@ -31,12 +31,56 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
-      - name: Install UTM build prerequisites
+      - name: Configure Homebrew for CI
         run: |
-          brew install llvm spirv-llvm-translator libxcb libxrandr gettext glib-utils libgpg-error meson cmake
+          echo "Runner: $(uname -m) / $(sw_vers -productVersion)"
+          echo "Homebrew: $(brew --version | head -n 1)"
+          echo "HOMEBREW_NO_AUTO_UPDATE=1" >> "$GITHUB_ENV"
+          echo "HOMEBREW_NO_INSTALL_CLEANUP=1" >> "$GITHUB_ENV"
+          echo "HOMEBREW_NO_ENV_HINTS=1" >> "$GITHUB_ENV"
+
+      - name: Install LLVM toolchain (prebuilt bottle only)
+        timeout-minutes: 30
+        run: |
+          brew list --versions llvm >/dev/null 2>&1 || brew install --force-bottle llvm
+          brew list --versions spirv-llvm-translator >/dev/null 2>&1 || brew install --force-bottle spirv-llvm-translator
+          llvm-config --version
+          brew --prefix llvm
+
+      - name: Install UTM native libraries (prebuilt bottles only)
+        timeout-minutes: 25
+        run: |
+          for formula in libxcb libxrandr gettext glib-utils libgpg-error; do
+            echo "::group::Installing $formula"
+            brew list --versions "$formula" >/dev/null 2>&1 || brew install --force-bottle "$formula"
+            brew list --versions "$formula"
+            echo "::endgroup::"
+          done
+          command -v msgfmt
+          command -v glib-mkenums
+          command -v glib-compile-resources
+          command -v gpg-error-config
+
+      - name: Install UTM build tools (prebuilt bottles only)
+        timeout-minutes: 15
+        run: |
+          for formula in meson cmake bison; do
+            echo "::group::Installing $formula"
+            brew list --versions "$formula" >/dev/null 2>&1 || brew install --force-bottle "$formula"
+            brew list --versions "$formula"
+            echo "::endgroup::"
+          done
+          command -v meson
+          command -v cmake
+          bison --version | head -n 1
+
+      - name: Set up Python build environment
+        timeout-minutes: 10
+        run: |
           python3 -m venv "$RUNNER_TEMP/utm-python"
-          "$RUNNER_TEMP/utm-python/bin/python3" -m pip install --upgrade pip setuptools
-          "$RUNNER_TEMP/utm-python/bin/python3" -m pip install six pyparsing pyyaml distlib mako
+          "$RUNNER_TEMP/utm-python/bin/python3" -m pip install --disable-pip-version-check --upgrade pip setuptools
+          "$RUNNER_TEMP/utm-python/bin/python3" -m pip install --disable-pip-version-check six pyparsing pyyaml distlib mako
+          "$RUNNER_TEMP/utm-python/bin/python3" -c "import six, pyparsing, yaml, distlib, mako, distutils; print('Python prerequisites: OK')"
           echo "$RUNNER_TEMP/utm-python/bin" >> "$GITHUB_PATH"
           echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
 
