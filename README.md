@@ -17,20 +17,29 @@ USB OTG is not automatically enabled by importing UTM. iPadOS app sandboxing and
 
 ## Upstream architecture
 
-UTM's architecture documentation: https://github.com/utmapp/UTM/blob/main/Documentation/Architecture.md
+- UTM architecture: https://github.com/utmapp/UTM/blob/main/Documentation/Architecture.md
+- UTM iOS build instructions: https://github.com/utmapp/UTM/blob/main/Documentation/iOSDevelopment.md
+- UTM source: https://github.com/utmapp/UTM
 
-UTM source: https://github.com/utmapp/UTM
+The CI workflow checks out the upstream UTM source recursively at build time. The upstream source is not copied into this repository yet. Preserve upstream license notices and comply with the licenses of UTM, QEMU, SPICE/CocoaSpice, and all bundled dependencies before redistribution.
 
-The project must preserve upstream license notices and comply with the licenses of UTM, QEMU, SPICE/CocoaSpice, and all bundled dependencies before redistribution.
+## Build
+
+Open **Actions → Windows Studio iPadOS build → Run workflow**. The workflow uses a macOS runner, builds UTM dependencies and the iOS app, then uploads an unsigned IPA artifact if all steps succeed.
+
+The IPA is unsigned and must be signed with a suitable development provisioning profile before installing on a stock iPad. A successful CI build does not by itself prove USB OTG or iPhone restore support.
 
 ## Development milestones
 
-1. Import and pin a compatible UTM source baseline and its required submodules/dependencies.
-2. Establish an iOS/iPadOS build workflow and produce a reproducible build.
-3. Identify the supported USB host-access path for the target iPadOS version and hardware.
-4. Implement and test device discovery and QEMU USB forwarding where the OS permits it.
-5. Validate guest boot, Windows drivers, and iPhone pairing separately.
+1. Build an unmodified UTM baseline reproducibly.
+2. Identify the supported USB host-access path for the target iPadOS version and hardware.
+3. Implement and test device discovery and QEMU USB forwarding where the OS permits it.
+4. Validate guest boot, Windows drivers, and iPhone pairing separately.
+5. Evaluate iPhone file operations and restore-mode support independently.
 
 ## Current status
 
-Repository initialized. No application source has been imported and no IPA has been built yet.
+- Repository and initial documentation created.
+- macOS GitHub Actions workflow added; first build has not yet been run or verified.
+- USB/OTG implementation is not present yet.
+- No IPA has been built yet.
