@@ -1,0 +1,85 @@
+name: Windows Studio iPadOS build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/ios-build.yml"
+      - "README.md"
+      - "docs/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-studio-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ios:
+    name: Build UTM-based iPadOS app
+    runs-on: macos-15
+    timeout-minutes: 360
+    steps:
+      - name: Checkout Windows Studio
+        uses: actions/checkout@v4
+
+      - name: Checkout UTM source and submodules
+        run: |
+          git clone --depth 1 --recurse-submodules https://github.com/utmapp/UTM.git UTM
+          cd UTM
+          git submodule update --init --recursive
+
+      - name: Select Xcode
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Cache iOS dependency sysroot
+        uses: actions/cache@v4
+        with:
+          path: UTM/sysroot-ios-arm64
+          key: utm-ios-arm64-${{ hashFiles('UTM/scripts/build_dependencies.sh', 'UTM/scripts/fixup.sh', 'UTM/patches/**') }}
+          restore-keys: |
+            utm-ios-arm64-
+
+      - name: Build UTM dependencies
+        working-directory: UTM
+        run: |
+          if [ ! -d "sysroot-ios-arm64" ]; then
+            ./scripts/build_dependencies.sh -p ios -a arm64
+          fi
+
+      - name: Build UTM for iPadOS
+        working-directory: UTM
+        run: |
+          ./scripts/build_utm.sh -k iphoneos -s iOS -a arm64 -o "$GITHUB_WORKSPACE/output"
+
+      - name: Package unsigned IPA
+        working-directory: UTM
+        run: |
+          ARCHIVE=$(find "$GITHUB_WORKSPACE/output" -maxdepth 2 -name '*.xcarchive' -type d | head -n 1)
+          if [ -z "$ARCHIVE" ]; then
+            echo "No .xcarchive produced by build_utm.sh"
+            find "$GITHUB_WORKSPACE/output" -maxdepth 3 -print
+            exit 1
+          fi
+          mkdir -p "$GITHUB_WORKSPACE/package"
+          ./scripts/package.sh ipa "$ARCHIVE" "$GITHUB_WORKSPACE/package"
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: WindowsStudio-unsigned-IPA
+          path: package/*.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Xcode archive for diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: WindowsStudio-xcarchive
+          path: output/**/*.xcarchive
+          if-no-files-found: ignore
+          retention-days: 7
